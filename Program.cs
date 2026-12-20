@@ -1,34 +1,99 @@
 ﻿using System.Diagnostics;
+using System.Text;
 
 if (args.Length == 0)
 {
-    //Console.WriteLine("Использование: make.exe target");
-
     const string exampleMakefile = """
         build:
-             dotnet build 'C:\Users\waffencode\Documents\Projects\ARMN\RIVS.ASAK.ARMN.sln'
+             dotnet build Example/Example.csproj
         test: build
-             dotnet test 'C:\Users\waffencode\Documents\Projects\ARMN\RIVS.ASAK.ARMN.sln'
+             dotnet test Example/Example.csproj
     """;
 
-    const string targetFromCommandLineArgs = "build";
-
-
-    // Идея - читать чанками и добавлять в dictionary с индексацией по названию таргета.
-
-    var target = await BuildRootTarget(targetFromCommandLineArgs);
-    await ProcessTarget(target);
+    await using var file = File.Create("makefile");
+    await using var sw = new StreamWriter(file);
+    await sw.WriteAsync(exampleMakefile);
+}
+else
+{
+    Console.WriteLine("Ran with cmd line args");
 }
 
-// no makefile found
+const string targetFromCommandLineArgs = "build";
 
-// no target with provided name found
+var chunks = await ReadChunks("makefile");
 
-async Task<Target> BuildRootTarget(string targetName)
+var target = await BuildRootTarget(targetFromCommandLineArgs, chunks);
+await ProcessTarget(target);
+
+async Task<Dictionary<string, string>> ReadChunks(string path)
 {
+    var chunks = new Dictionary<string, string>();
+
+    await using var file = File.OpenRead(path);
+    using var sr = new StreamReader(file);
+
+    var currentChunkSb = new StringBuilder();
+    var currentTargetName = string.Empty;
+
+    while (await sr.ReadLineAsync() is { } line)
+    {
+        var semicolonIdx = line.IndexOf(':');
+
+        // это задача и её зависимости - начинаем новый чанк
+        if (semicolonIdx > -1 && !line.Contains('\t'))
+        {
+            // добавляем в индекс текущий чанк
+            if (currentChunkSb.Length > 0)
+            {
+                chunks[currentTargetName] = currentChunkSb.ToString();
+            }
+
+            currentChunkSb = new StringBuilder();
+            currentTargetName = line[..semicolonIdx];
+            currentChunkSb.AppendLine(line);
+        }
+
+        // это действия в рамках данной задачи
+        else
+        {
+            currentChunkSb.AppendLine(line);
+        }
+    }
+
+    if (currentChunkSb.Length > 0)
+    {
+        chunks[currentTargetName] = currentChunkSb.ToString();
+    }
+
+    return chunks;
+}
+
+async Task<Target> BuildRootTarget(string targetName, Dictionary<string, string> chunks)
+{
+    var rootTargetChunk = chunks[targetName];
+
+    // обойти дерево в ширину?
+    // т.к. в норме цепочка зависимостей должна составлять дерево
     var root = new Target
     {
         Name = targetName,
+        Actions = GetActionsFromChunk(rootTargetChunk),
+    };
+
+    return root;
+}
+
+List<string> GetActionsFromChunk(string chunk)
+{
+    var firstNewlineIdx = chunk.IndexOf('\n');
+    if (firstNewlineIdx > -1)
+    {
+        return [.. chunk[firstNewlineIdx..].Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim())];
+    }
+    else
+    {
+        return [];
     }
 }
 
@@ -42,21 +107,30 @@ async Task<bool> ProcessTarget(Target target)
         }
     }
 
-    // await cmd exec
     foreach (var action in target.Actions)
     {
         var psi = PrepareProcess(action);
+        if (psi is null)
+        {
+            return false;
+        }
+
         using var process = Process.Start(psi);
 
         if (process is not null)
         {
             await process.WaitForExitAsync();
+            if (process.ExitCode != 0)
+            {
+                return false;
+            }
         }
     }
 
+    return true;
 }
 
-ProcessStartInfo PrepareProcess(string action)
+ProcessStartInfo? PrepareProcess(string action)
 {
     var psi = new ProcessStartInfo
     {
@@ -65,7 +139,19 @@ ProcessStartInfo PrepareProcess(string action)
         RedirectStandardError = true,
     };
 
-    var args = action.Skip(...);
+    var firstSpaceIdx = action.IndexOf(' ');
+    if (firstSpaceIdx == -1)
+    {
+        return null;
+    }
+
+    // Первое слово до пробела - название процесса.
+    var processName = action[..firstSpaceIdx];
+
+    // Последующие символы - аргументы запуска.
+    var args = action[firstSpaceIdx..].Trim();
+
+    psi.FileName = processName;
     psi.Arguments = args;
 
     return psi;

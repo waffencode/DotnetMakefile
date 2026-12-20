@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "DotnetMakefile": {
+      "commandName": "Project",
+      "commandLineArgs": "build"
+    }
+  }
+}

@@ -7,4 +7,18 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Compile Remove="Example\Program.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Example\Program.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="makefile">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
