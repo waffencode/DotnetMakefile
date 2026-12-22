@@ -12,7 +12,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="Example\Program.cs" />
+    <None Include="Example\Example.csproj">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Include="Example\Program.cs">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup>

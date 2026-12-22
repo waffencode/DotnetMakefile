@@ -80,7 +80,6 @@ public static class MakefileParser
         var semicolonIdx = chunk.IndexOf(':');
         if (semicolonIdx > -1)
         {
-            semicolonIdx--;
             return chunk[..semicolonIdx];
         }
         else
@@ -96,6 +95,10 @@ public static class MakefileParser
         if (semicolonIdx > -1)
         {
             semicolonIdx++;
+            if (newlineIdx - semicolonIdx == 1)
+            {
+                return [];
+            }
             return [.. chunk[semicolonIdx..newlineIdx].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim())];
         }
         else

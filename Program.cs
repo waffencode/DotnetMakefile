@@ -2,7 +2,8 @@
 
 if (args.Length == 0)
 {
-    const string exampleMakefile = """
+    const string exampleMakefile =
+    """
         build:
              dotnet build Example/Example.csproj
         test: build
@@ -18,7 +19,7 @@ else
     Console.WriteLine("Ran with cmd line args");
 }
 
-const string targetFromCommandLineArgs = "build";
+const string targetFromCommandLineArgs = "test";
 
 var chunks = await MakefileParser.ReadChunks("makefile");
 
@@ -63,8 +64,6 @@ ProcessStartInfo? PrepareProcess(string action)
     var psi = new ProcessStartInfo
     {
         UseShellExecute = false,
-        RedirectStandardOutput = true,
-        RedirectStandardError = true,
     };
 
     var firstSpaceIdx = action.IndexOf(' ');
