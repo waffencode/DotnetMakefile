@@ -1,4 +1,6 @@
 build:
     dotnet build Example/Example.csproj
-test: build
+check: build
+    dotnet build Example/Example.csproj --no-restore
+test: build check
     dotnet test Example/Example.csproj

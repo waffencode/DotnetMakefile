@@ -1,5 +1,7 @@
 ﻿using System.Diagnostics;
 
+HashSet<string> _processedTargets = [];
+
 if (args.Length == 0)
 {
     const string exampleMakefile =
@@ -24,16 +26,25 @@ const string targetFromCommandLineArgs = "test";
 var chunks = await MakefileParser.ReadChunks("makefile");
 
 var target = MakefileParser.BuildRootTarget(targetFromCommandLineArgs, chunks);
-await ProcessTarget(target);
+var exitCode = await ProcessTarget(target) ? 0 : 1;
+Console.WriteLine($"Exit code: {exitCode}");
+return exitCode;
 
 async Task<bool> ProcessTarget(Target target)
 {
+    if (_processedTargets.Contains(target.Name))
+    {
+        return true;
+    }
+
     foreach (var dependency in target.Dependencies)
     {
         if (!await ProcessTarget(dependency))
         {
             return false;
         }
+
+        _processedTargets.Add(dependency.Name);
     }
 
     foreach (var action in target.Actions)
@@ -56,6 +67,7 @@ async Task<bool> ProcessTarget(Target target)
         }
     }
 
+    _processedTargets.Add(target.Name);
     return true;
 }
 
