@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-using System.Text;
 
 if (args.Length == 0)
 {
@@ -21,81 +20,10 @@ else
 
 const string targetFromCommandLineArgs = "build";
 
-var chunks = await ReadChunks("makefile");
+var chunks = await MakefileParser.ReadChunks("makefile");
 
-var target = await BuildRootTarget(targetFromCommandLineArgs, chunks);
+var target = MakefileParser.BuildRootTarget(targetFromCommandLineArgs, chunks);
 await ProcessTarget(target);
-
-async Task<Dictionary<string, string>> ReadChunks(string path)
-{
-    var chunks = new Dictionary<string, string>();
-
-    await using var file = File.OpenRead(path);
-    using var sr = new StreamReader(file);
-
-    var currentChunkSb = new StringBuilder();
-    var currentTargetName = string.Empty;
-
-    while (await sr.ReadLineAsync() is { } line)
-    {
-        var semicolonIdx = line.IndexOf(':');
-
-        // это задача и её зависимости - начинаем новый чанк
-        if (semicolonIdx > -1 && !line.Contains('\t'))
-        {
-            // добавляем в индекс текущий чанк
-            if (currentChunkSb.Length > 0)
-            {
-                chunks[currentTargetName] = currentChunkSb.ToString();
-            }
-
-            currentChunkSb = new StringBuilder();
-            currentTargetName = line[..semicolonIdx];
-            currentChunkSb.AppendLine(line);
-        }
-
-        // это действия в рамках данной задачи
-        else
-        {
-            currentChunkSb.AppendLine(line);
-        }
-    }
-
-    if (currentChunkSb.Length > 0)
-    {
-        chunks[currentTargetName] = currentChunkSb.ToString();
-    }
-
-    return chunks;
-}
-
-async Task<Target> BuildRootTarget(string targetName, Dictionary<string, string> chunks)
-{
-    var rootTargetChunk = chunks[targetName];
-
-    // обойти дерево в ширину?
-    // т.к. в норме цепочка зависимостей должна составлять дерево
-    var root = new Target
-    {
-        Name = targetName,
-        Actions = GetActionsFromChunk(rootTargetChunk),
-    };
-
-    return root;
-}
-
-List<string> GetActionsFromChunk(string chunk)
-{
-    var firstNewlineIdx = chunk.IndexOf('\n');
-    if (firstNewlineIdx > -1)
-    {
-        return [.. chunk[firstNewlineIdx..].Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim())];
-    }
-    else
-    {
-        return [];
-    }
-}
 
 async Task<bool> ProcessTarget(Target target)
 {
@@ -155,13 +83,4 @@ ProcessStartInfo? PrepareProcess(string action)
     psi.Arguments = args;
 
     return psi;
-}
-
-public readonly record struct Target
-{
-    public string Name { get; init; }
-
-    public ICollection<Target> Dependencies { get; init; }
-
-    public ICollection<string> Actions { get; init; }
 }
