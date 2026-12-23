@@ -16,10 +16,10 @@ public static class MakefileParser
         {
             var semicolonIdx = line.IndexOf(':');
 
-            // это задача и её зависимости - начинаем новый чанк
+            // Это задача и её зависимости - начинаем новый чанк
             if (semicolonIdx > -1 && line.Length > 0 && !char.IsWhiteSpace(line[0]))
             {
-                // добавляем в индекс текущий чанк
+                // Добавляем в индекс текущий чанк
                 if (currentChunkSb.Length > 0)
                 {
                     chunks[currentTargetName] = currentChunkSb.ToString();
@@ -30,7 +30,7 @@ public static class MakefileParser
                 currentChunkSb.AppendLine(line);
             }
 
-            // это действия в рамках данной задачи
+            // Это действия в рамках данной задачи.
             else
             {
                 currentChunkSb.AppendLine(line);
@@ -47,32 +47,28 @@ public static class MakefileParser
 
     public static Target BuildRootTarget(string targetName, Dictionary<string, string> chunks)
     {
-        var rootTargetChunk = chunks[targetName];
-
-        var dependenciesNames = GetDependenciesNamesFromChunk(rootTargetChunk);
-
-        var root = new Target
-        {
-            Name = targetName,
-            Dependencies = [.. dependenciesNames.Select(name => BuildTargetFromChunk(chunks[name], chunks))],
-            Actions = GetActionsFromChunk(rootTargetChunk),
-        };
-
-        return root;
+        return BuildTargetFromChunk(chunks[targetName], chunks, []);
     }
 
-    private static Target BuildTargetFromChunk(string chunk, Dictionary<string, string> chunks)
+    private static Target BuildTargetFromChunk(string chunk, Dictionary<string, string> chunks, HashSet<string> path)
     {
-        var dependenciesNames = GetDependenciesNamesFromChunk(chunk);
-
-        var root = new Target
+        var name = GetTargetNameFromChunk(chunk);
+        // path хранит цепочку зависимостей для обнаружения повторов.
+        if (!path.Add(name))
         {
-            Name = GetTargetNameFromChunk(chunk),
-            Dependencies = [.. dependenciesNames.Select(name => BuildTargetFromChunk(chunks[name], chunks))],
+            throw new InvalidOperationException($"Циклическая зависимость у задачи '{name}'.");
+        }
+
+        var target = new Target
+        {
+            Name = name,
+            Dependencies = [.. GetDependenciesNamesFromChunk(chunk)
+                .Select(dep => BuildTargetFromChunk(chunks[dep], chunks, path))],
             Actions = GetActionsFromChunk(chunk),
         };
 
-        return root;
+        path.Remove(name);
+        return target;
     }
 
     private static string GetTargetNameFromChunk(string chunk)

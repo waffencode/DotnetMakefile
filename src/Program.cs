@@ -2,32 +2,40 @@
 
 HashSet<string> _processedTargets = [];
 
-if (args.Length == 0)
+if (args.Length != 1)
 {
-    const string exampleMakefile =
-    """
-        build:
-             dotnet build Example/Example.csproj
-        test: build
-             dotnet test Example/Example.csproj
-    """;
-
-    await using var file = File.Create("makefile");
-    await using var sw = new StreamWriter(file);
-    await sw.WriteAsync(exampleMakefile);
-}
-else
-{
-    Console.WriteLine("Ran with cmd line args");
+    Console.Error.WriteLine("Использование: make.exe [Название задачи]");
+    return 1;
 }
 
-const string targetFromCommandLineArgs = "test";
+if (!File.Exists("makefile"))
+{
+    Console.Error.WriteLine("Файл makefile не найден в текущей директории.");
+    return 1;
+}
 
+var targetFromCommandLineArgs = args[0];
+Console.WriteLine($"Будет выполнена задача '{targetFromCommandLineArgs}' из makefile.");
+
+// Считываем содержимое файла и разбиваем на фрагменты, по одному заданию на фрагмент.
 var chunks = await MakefileParser.ReadChunks("makefile");
 
-var target = MakefileParser.BuildRootTarget(targetFromCommandLineArgs, chunks);
+// Собираем объект, содержащий цепочку зависимостей исходной задачи.
+Target target;
+try
+{
+    target = MakefileParser.BuildRootTarget(targetFromCommandLineArgs, chunks);
+}
+// не удалось построить объект задачи - например, найдена циклическая зависимость.
+catch (InvalidOperationException ex)
+{
+    Console.Error.WriteLine($"Ошибка: {ex.Message}");
+    return 1;
+}
+
 var exitCode = await ProcessTarget(target) ? 0 : 1;
-Console.WriteLine($"Exit code: {exitCode}");
+Console.WriteLine(exitCode == 0 ? "Работа программы завершена успешно" : $"Ошибка. Код завершения: {exitCode}");
+
 return exitCode;
 
 async Task<bool> ProcessTarget(Target target)
@@ -55,6 +63,7 @@ async Task<bool> ProcessTarget(Target target)
             return false;
         }
 
+        Console.WriteLine($"{target.Name}:");
         using var process = Process.Start(psi);
 
         if (process is not null)
