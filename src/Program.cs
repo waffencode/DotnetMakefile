@@ -58,21 +58,28 @@ async Task<bool> ProcessTarget(Target target)
     foreach (var action in target.Actions)
     {
         var psi = PrepareProcess(action);
-        if (psi is null)
-        {
-            return false;
-        }
 
         Console.WriteLine($"{target.Name}:");
-        using var process = Process.Start(psi);
 
-        if (process is not null)
+        try
         {
+            using var process = Process.Start(psi);
+            if (process is null)
+            {
+                Console.Error.WriteLine($"Не удалось запустить команду: {action}");
+                return false;
+            }
+
             await process.WaitForExitAsync();
             if (process.ExitCode != 0)
             {
                 return false;
             }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Не удалось запустить команду '{action}': {ex.Message}");
+            return false;
         }
     }
 
@@ -80,27 +87,24 @@ async Task<bool> ProcessTarget(Target target)
     return true;
 }
 
-ProcessStartInfo? PrepareProcess(string action)
+ProcessStartInfo PrepareProcess(string action)
 {
     var psi = new ProcessStartInfo
     {
         UseShellExecute = false,
     };
 
+    // Первое слово до пробела это название процесса, если пробела нет - команда без аргументов.
     var firstSpaceIdx = action.IndexOf(' ');
     if (firstSpaceIdx == -1)
     {
-        return null;
+        psi.FileName = action;
+        return psi;
     }
 
-    // Первое слово до пробела - название процесса.
-    var processName = action[..firstSpaceIdx];
-
     // Последующие символы - аргументы запуска.
-    var args = action[firstSpaceIdx..].Trim();
-
-    psi.FileName = processName;
-    psi.Arguments = args;
+    psi.FileName = action[..firstSpaceIdx];
+    psi.Arguments = action[firstSpaceIdx..].Trim();
 
     return psi;
 }

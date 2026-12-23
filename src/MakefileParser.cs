@@ -47,7 +47,7 @@ public static class MakefileParser
 
     public static Target BuildRootTarget(string targetName, Dictionary<string, string> chunks)
     {
-        return BuildTargetFromChunk(chunks[targetName], chunks, []);
+        return BuildTargetFromChunk(GetChunk(targetName, chunks), chunks, []);
     }
 
     private static Target BuildTargetFromChunk(string chunk, Dictionary<string, string> chunks, HashSet<string> path)
@@ -63,12 +63,22 @@ public static class MakefileParser
         {
             Name = name,
             Dependencies = [.. GetDependenciesNamesFromChunk(chunk)
-                .Select(dep => BuildTargetFromChunk(chunks[dep], chunks, path))],
+                .Select(dep => BuildTargetFromChunk(GetChunk(dep, chunks), chunks, path))],
             Actions = GetActionsFromChunk(chunk),
         };
 
         path.Remove(name);
         return target;
+    }
+
+    private static string GetChunk(string targetName, Dictionary<string, string> chunks)
+    {
+        if (!chunks.TryGetValue(targetName, out var chunk))
+        {
+            throw new InvalidOperationException($"Задача '{targetName}' не найдена в makefile.");
+        }
+
+        return chunk;
     }
 
     private static string GetTargetNameFromChunk(string chunk)
